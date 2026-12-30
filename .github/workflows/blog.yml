@@ -1,0 +1,51 @@
+name: 블로그 새 글 가져오기
+
+on:
+  schedule:
+    - cron: '23 * * * *'   # 한 시간마다 (매시 23분)
+  workflow_dispatch:       # 깃허브에서 직접 누를 때
+  push:
+    branches: [main]
+    paths: ['.github/**']
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: blog
+
+jobs:
+  blog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 새 글 목록 받기
+        shell: pwsh
+        run: ./.github/blog.ps1
+
+      - name: 새 사진을 정사각형으로 맞추고 촬영 정보 지우기
+        run: |
+          new=$(git ls-files --others --exclude-standard photos/blog)
+          [ -z "$new" ] && { echo '새 사진 없음'; exit 0; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick > /dev/null
+          for f in $new; do
+            convert "${f}[0]" -auto-orient -strip -resize '600x600^' -gravity center -extent 600x600 -quality 82 "jpg:$f.tmp"
+            mv "$f.tmp" "$f"
+          done
+          ls -l photos/blog
+
+      - name: 바뀐 것이 있으면 홈페이지에 반영하기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f blog.json ] || { echo '아직 받은 글 없음'; exit 0; }
+          git add -A blog.json photos/blog
+          git diff --cached --quiet && { echo '새 글 없음'; exit 0; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m '블로그 새 글 반영'
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

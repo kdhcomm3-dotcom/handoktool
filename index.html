@@ -255,6 +255,10 @@ p{text-wrap:pretty}
 .log img{width:100%;height:auto;border-radius:14px}
 .log span{color:var(--soft)}
 .log b{display:block;margin-top:10px;font-size:1.125rem;line-height:1.4}
+.log a{display:block;text-decoration:none}
+.log a b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:1.0625rem}
+.log a:hover b{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.log a img{aspect-ratio:1;background:var(--tint)}
 .more{margin-top:18px}
 .more a{display:block;width:fit-content;padding-block:8px;color:var(--brand);font-weight:700;text-underline-offset:4px}
 @media (min-width:640px){.log{grid-template-columns:repeat(3,1fr)}}
@@ -545,6 +549,27 @@ dialog button{
     bar.hidden = seen.size > 0;
   });
   all("[data-main]").forEach((el) => watch.observe(el));
+
+  // 블로그 새 글: 깃허브가 한 시간마다 blog.json 을 새로 만든다. 못 읽으면 위에 적힌 사진이 그대로 보인다
+  fetch("blog.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])).then((posts) => {
+    if (!Array.isArray(posts) || posts.length < 3) return;
+    document.querySelector(".log").replaceChildren(...posts.slice(0, 6).map((post) => {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      const img = document.createElement("img");
+      const b = document.createElement("b");
+      if (isLink(post.url)) a.href = post.url;
+      img.src = post.photo;
+      img.width = img.height = 600;
+      img.alt = "";
+      img.loading = "lazy";
+      b.textContent = post.title;
+      a.append(img, b);
+      li.append(a);
+      return li;
+    }));
+    document.querySelector("#log .sub").textContent = "사진을 누르면 블로그 글로 이어집니다.";
+  }).catch(() => {});
 })();
 </script>
 </body>
